@@ -314,19 +314,27 @@ export function MockEditor({
     });
   };
 
+  const handleShortcut = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.nativeEvent.isComposing || event.defaultPrevented) return;
+    if ((event.metaKey || event.ctrlKey) && (event.key === "Enter" || event.key.toLowerCase() === "s")) {
+      event.preventDefault();
+      if (event.repeat) return;
+      if (event.key === "Enter" && pageOrigin !== null) void save("apply");
+      else if (event.key !== "Enter") void save();
+    } else if (event.key === "Escape" && focused) setFocused(false);
+  };
+
   return (
     <div
       className={focused ? "editor-shell focus-mode" : "editor-shell"}
       ref={shellRef}
-      onKeyDown={(event) => {
-        if (event.nativeEvent.isComposing || event.defaultPrevented) return;
-        if ((event.metaKey || event.ctrlKey) && (event.key === "Enter" || event.key.toLowerCase() === "s")) {
-          event.preventDefault();
-          if (event.repeat) return;
-          if (event.key === "Enter" && pageOrigin !== null) void save("apply");
-          else if (event.key !== "Enter") void save();
-        } else if (event.key === "Escape" && focused) setFocused(false);
+      onKeyDownCapture={(event) => {
+        // Handle Mod+Enter before CodeMirror consumes it to insert a blank line.
+        if (event.key === "Enter" && event.target instanceof HTMLElement && event.target.isContentEditable) {
+          handleShortcut(event);
+        }
       }}
+      onKeyDown={handleShortcut}
     >
       <header className="editor-header">
         <button
