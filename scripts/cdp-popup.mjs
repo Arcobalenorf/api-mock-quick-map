@@ -22,6 +22,17 @@ export class ActionPopupController {
     });
     const popup = new CdpPopupView(this.browserSession, attached.sessionId, target.targetId);
     await popup.waitFor("document.readyState === 'complete'");
+    // Native side panels can use the OS locale instead of Playwright's page locale.
+    // Select the language used by the assertions in this isolated test profile.
+    await popup.waitFor('document.querySelector(".language-picker select") !== null');
+    if ((await popup.evaluate("document.documentElement.lang")) !== "zh-CN") {
+      await popup.evaluate(`(() => {
+        const picker = document.querySelector(".language-picker select");
+        picker.value = "zh-CN";
+        picker.dispatchEvent(new Event("change", { bubbles: true }));
+      })()`);
+      await popup.waitFor('document.documentElement.lang === "zh-CN"');
+    }
     return popup;
   }
 
