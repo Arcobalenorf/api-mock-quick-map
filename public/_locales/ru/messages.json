@@ -1,0 +1,11 @@
+{
+  "extensionName": {
+    "message": "API Mock Quick Map"
+  },
+  "extensionDescription": {
+    "message": "Записывайте вызовы API, редактируйте поля JSON, имитируйте ответы, сохраняйте и воспроизводите тестовые сценарии."
+  },
+  "actionTitle": {
+    "message": "API Mock · Открыть панель отладки API для этой вкладки"
+  }
+}

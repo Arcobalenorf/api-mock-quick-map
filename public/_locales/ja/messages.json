@@ -1,0 +1,11 @@
+{
+  "extensionName": {
+    "message": "API Mock Quick Map"
+  },
+  "extensionDescription": {
+    "message": "API リクエストを記録し、JSON をフィールド単位で編集。レスポンスのモックやテストシナリオの保存・再生もできます。"
+  },
+  "actionTitle": {
+    "message": "API Mock · 現在のタブの API デバッグパネルを開く"
+  }
+}

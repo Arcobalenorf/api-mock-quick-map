@@ -1,0 +1,183 @@
+<!doctype html>
+<html>
+  <body>
+    <div id="root"></div>
+    <script>
+      const listeners = new Set();
+      const tabs = new Map([
+        [1, { id: 1, url: "https://a.test/page", windowId: 1 }],
+        [2, { id: 2, url: "https://b.test/page", windowId: 1 }],
+      ]);
+      let target = 1;
+      const rule = {
+        id: "rule",
+        name: "User",
+        enabled: false,
+        pageOrigin: "https://a.test",
+        match: {
+          method: "GET",
+          url: "https://api.test/user",
+          type: "exact",
+          originMode: "exact",
+          queryMode: "exact",
+        },
+        response: { statusCode: 200, headers: {}, body: "{}", bodyType: "json", bodySource: "manual" },
+        source: { requestUrl: null, requestId: null },
+        createdAt: 1,
+        updatedAt: 1,
+      };
+      let state = { schemaVersion: 4, revision: 1, rules: [rule], scenarios: [] };
+      window.emitRuntime = (message) => {
+        for (const listener of listeners) listener(message);
+      };
+      window.makeRequest = (label) => ({
+        id: label,
+        networkRequestId: label,
+        dedupeKey: label,
+        tabId: 1,
+        method: "GET",
+        url: "https://api.test/" + label,
+        displayUrl: "/" + label,
+        statusCode: 200,
+        contentType: "application/json",
+        requestHeaders: {},
+        responseHeaders: {},
+        responseBody: { available: true, value: "{}", encoding: "utf8" },
+        responseSource: "network",
+        lastLiveResponse: null,
+        lastMockResponse: null,
+        resourceType: "xmlhttprequest",
+        startedAt: 1,
+        completedAt: 2,
+        lastSeenAt: 2,
+        occurrenceCount: 1,
+        error: null,
+      });
+      window.navigateWithoutRebind = (id, url) => {
+        tabs.set(id, { id, url, windowId: 1 });
+        window.emitRuntime({ type: "NETWORK_REQUEST_UPDATED", tabId: id });
+      };
+      window.changeTarget = (id, url) => {
+        target = id;
+        if (url) tabs.set(id, { id, url, windowId: 1 });
+        for (const listener of listeners) listener({ type: "ACTION_TARGET_CHANGED", tabId: id, windowId: 1 });
+      };
+      window.chrome = {
+        windows: { getCurrent: async () => ({ id: 1 }) },
+        tabs: { get: async (id) => tabs.get(id) },
+        storage: {
+          session: { get: async () => ({}), set: async () => {}, remove: async () => {} },
+          onChanged: { addListener: () => {}, removeListener: () => {} },
+        },
+        runtime: {
+          getManifest: () => ({ version: "test" }),
+          onMessage: {
+            addListener: (listener) => listeners.add(listener),
+            removeListener: (listener) => listeners.delete(listener),
+          },
+          sendMessage: async (message) => {
+            switch (message.type) {
+              case "GET_PANEL_TARGET":
+                return { ok: true, targetTabId: target };
+              case "GET_RULES":
+                return { ok: true, ruleState: state };
+              case "GET_DISCOVERED_REQUESTS":
+                if (window.delayRequestReads)
+                  return new Promise((resolve) => {
+                    (window.requestResolvers ??= []).push((label) =>
+                      resolve({ ok: true, requests: [window.makeRequest(label)] }),
+                    );
+                  });
+                return { ok: true, requests: [] };
+              case "GET_CAPTURE_STATE":
+                if (window.delayCaptureRead)
+                  return new Promise((resolve) => {
+                    window.releaseCaptureRead = () =>
+                      resolve({
+                        ok: true,
+                        state: {
+                          enabled: false,
+                          connected: false,
+                          responseBodyCapture: "unavailable",
+                          targetOrigin: null,
+                          notice: null,
+                        },
+                      });
+                  });
+                return {
+                  ok: true,
+                  state: {
+                    enabled: false,
+                    connected: false,
+                    responseBodyCapture: "unavailable",
+                    targetOrigin: null,
+                    notice: null,
+                  },
+                };
+              case "GET_MOCK_STATE":
+                return {
+                  ok: true,
+                  mockState: {
+                    enabled: false,
+                    connected: false,
+                    adapter: "unavailable",
+                    targetOrigin: null,
+                    notice: null,
+                    loadedRules: {},
+                  },
+                };
+              case "GET_RULE_STATS":
+                return { ok: true, stats: {} };
+              case "GET_RUNTIME_DIAGNOSTICS":
+                return { ok: true, diagnostics: [] };
+              case "SET_CAPTURE_STATE":
+                return new Promise((resolve) => {
+                  window.releaseCapture = () =>
+                    resolve({
+                      ok: true,
+                      state: {
+                        enabled: true,
+                        connected: true,
+                        responseBodyCapture: "debugger",
+                        targetOrigin: "https://a.test",
+                        notice: null,
+                      },
+                    });
+                });
+              case "SET_MOCK_STATE":
+                return new Promise((resolve) => {
+                  window.releaseMock = () =>
+                    resolve({
+                      ok: true,
+                      mockState: {
+                        enabled: true,
+                        connected: true,
+                        adapter: "debugger-fetch",
+                        targetOrigin: "https://a.test",
+                        notice: null,
+                        loadedRules: {},
+                      },
+                    });
+                });
+              case "SAVE_RULE":
+                return new Promise((resolve) => {
+                  window.releaseRule = () => {
+                    state = { ...state, revision: 2, rules: [message.rule] };
+                    resolve({ ok: true, ruleState: state });
+                  };
+                });
+              default:
+                throw Error("Unexpected command " + message.type);
+            }
+          },
+        },
+      };
+    </script>
+    <script type="module">
+      import React from "react";
+      import { createRoot } from "react-dom/client";
+      import { App } from "/src/popup/App.tsx";
+      createRoot(document.getElementById("root")).render(React.createElement(App));
+    </script>
+  </body>
+</html>

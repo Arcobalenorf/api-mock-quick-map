@@ -1,0 +1,202 @@
+<!doctype html>
+<html>
+  <body>
+    <div id="root"></div>
+    <script type="module">
+      import React from "react";
+      import { BUILD_VERSION } from "/src/shared/messages.ts";
+      import { createRoot } from "react-dom/client";
+      import "/src/popup/styles.css";
+      import { MockRuleRepository } from "/src/storage/rule-repository.ts";
+      import { FetchInterceptor } from "/src/background/fetch-interceptor.ts";
+      import { resolveScenario } from "/src/domain/scenario.ts";
+      const listeners = new Set();
+      const local = {},
+        session = {};
+      const storage = (data) => ({
+        get: async (key) => (key === null ? { ...data } : { [key]: data[key] }),
+        set: async (value) => Object.assign(data, structuredClone(value)),
+        remove: async (key) => {
+          delete data[key];
+        },
+      });
+      const origin = "https://page.test";
+      let connected = true,
+        currentScene;
+      const emit = (message) => {
+        for (const listener of listeners) listener(message);
+      };
+      window.chrome = {
+        storage: {
+          local: storage(local),
+          session: storage(session),
+          onChanged: { addListener() {}, removeListener() {} },
+        },
+        windows: { getCurrent: async () => ({ id: 1 }) },
+        tabs: { get: async (id) => ({ id, url: origin + "/home", windowId: 1 }) },
+        runtime: {
+          getManifest: () => ({ version: BUILD_VERSION }),
+          onMessage: { addListener: (fn) => listeners.add(fn), removeListener: (fn) => listeners.delete(fn) },
+        },
+      };
+      const repository = new MockRuleRepository();
+      const interceptor = new FetchInterceptor(
+        {},
+        {
+          isMockingEnabled: () => connected,
+          getPageOrigin: () => (connected ? origin : null),
+          onHit() {},
+          onFailure() {},
+        },
+      );
+      const rule = {
+        id: "user",
+        name: "User",
+        enabled: false,
+        pageOrigin: origin,
+        match: {
+          method: "GET",
+          url: "https://api.test/user",
+          type: "exact",
+          originMode: "exact",
+          queryMode: "exact",
+        },
+        response: {
+          statusCode: 200,
+          headers: {},
+          body: '{"name":"Ada"}',
+          bodyType: "json",
+          bodySource: "manual",
+        },
+        source: { requestUrl: null, requestId: null },
+        createdAt: 1,
+        updatedAt: 1,
+      };
+      await repository.save(rule, 0);
+      await repository.save(
+        {
+          ...rule,
+          id: "unrelated",
+          name: "Unrelated",
+          match: { ...rule.match, url: "https://api.test/other" },
+        },
+        1,
+      );
+      await repository.saveScenario(
+        {
+          id: "base",
+          name: "Base",
+          pageOrigin: origin,
+          strict: true,
+          selections: [{ ruleId: "user", variantId: "default" }],
+          updatedAt: 1,
+        },
+        2,
+      );
+      await repository.saveScenario(
+        {
+          id: "other",
+          name: "Other",
+          pageOrigin: origin,
+          strict: false,
+          selections: [{ ruleId: "unrelated", variantId: "default" }],
+          updatedAt: 1,
+        },
+        3,
+      );
+      const runtime = () => ({
+        enabled: connected,
+        connected,
+        phase: connected ? "running" : "off",
+        adapter: connected ? "debugger-fetch" : "unavailable",
+        targetOrigin: origin,
+        notice: null,
+        scenarioId: currentScene.id,
+        scenarioName: currentScene.name,
+        hasSnapshot: true,
+        ...(connected ? interceptor.describeRuntime(7) : { snapshotId: null }),
+        loadedRules: connected ? interceptor.describeTab(7) : {},
+      });
+      const publish = (state) => {
+        emit({ type: "RULES_CHANGED", state });
+        return { ok: true, ruleState: state };
+      };
+      const install = async (id) => {
+        const state = await repository.getState();
+        currentScene = state.scenarios.find((scene) => scene.id === id);
+        interceptor.installTab(7, resolveScenario(currentScene, state.rules), currentScene.strict);
+        connected = true;
+        emit({ type: "MOCK_STATE_CHANGED", tabId: 7, state: runtime() });
+      };
+      await install("base");
+      chrome.runtime.sendMessage = async (message) => {
+        switch (message.type) {
+          case "GET_PANEL_TARGET":
+            return { ok: true, targetTabId: 7 };
+          case "GET_RULES":
+            return { ok: true, ruleState: await repository.getState() };
+          case "GET_DISCOVERED_REQUESTS":
+            return { ok: true, requests: [] };
+          case "GET_CAPTURE_STATE":
+            return {
+              ok: true,
+              state: {
+                enabled: false,
+                connected: false,
+                responseBodyCapture: "unavailable",
+                targetOrigin: origin,
+                notice: null,
+              },
+            };
+          case "GET_MOCK_STATE":
+            return { ok: true, mockState: runtime() };
+          case "GET_RULE_STATS":
+            return { ok: true, stats: {} };
+          case "GET_RUNTIME_DIAGNOSTICS":
+            return { ok: true, diagnostics: [] };
+          case "INSPECT_RUNTIME_MATCH": {
+            const inspection = interceptor.inspectTab(message.tabId, message.request);
+            if (window.holdInspection)
+              await new Promise((resolve) => {
+                window.releaseInspection = resolve;
+              });
+            return { ok: true, inspection };
+          }
+          case "DUPLICATE_SCENARIO":
+            return publish(await repository.duplicateScenario(message.scenarioId, message.expectedRevision));
+          case "IMPORT_BUNDLE":
+            return publish(await repository.importBundle(message.bundle, message.expectedRevision));
+          case "SAVE_SCENARIO":
+            return publish(await repository.saveScenario(message.scenario, message.expectedRevision));
+          case "REMOVE_SCENARIO":
+            return publish(await repository.removeScenario(message.scenarioId, message.expectedRevision));
+          case "APPLY_SCENARIO":
+            await install(message.scenarioId);
+            return { ok: true, applied: true, ruleState: await repository.getState() };
+          case "SET_MOCK_STATE":
+            connected = message.enabled;
+            emit({ type: "MOCK_STATE_CHANGED", tabId: 7, state: runtime() });
+            return { ok: true, mockState: runtime() };
+          default:
+            throw Error("Unexpected message " + message.type);
+        }
+      };
+      window.fixture = {
+        state: () => repository.getState(),
+        install,
+        async saveChangedRule() {
+          const state = await repository.getState();
+          const old = state.rules.find((rule) => rule.id === "user");
+          publish(
+            await repository.save(
+              { ...old, match: { ...old.match, url: "https://api.test/new-user" } },
+              state.revision,
+            ),
+          );
+        },
+      };
+      const { App } = await import("/src/popup/App.tsx");
+      createRoot(document.getElementById("root")).render(React.createElement(App));
+    </script>
+  </body>
+</html>

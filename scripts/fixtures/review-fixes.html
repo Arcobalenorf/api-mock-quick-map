@@ -1,0 +1,155 @@
+<!doctype html>
+<html>
+  <body>
+    <div id="root"></div>
+    <script type="module">
+      import React from "react";
+      import { createRoot } from "react-dom/client";
+      import { MockEditor } from "/src/popup/components/MockEditor.tsx";
+      import { ScenarioManager } from "/src/popup/components/ScenarioManager.tsx";
+      import { RequestList } from "/src/popup/components/RequestList.tsx";
+      const session = {};
+      window.chrome = {
+        storage: {
+          session: {
+            get: async (key) => ({ [key]: session[key] }),
+            set: async (value) => Object.assign(session, value),
+            remove: async (key) => {
+              delete session[key];
+            },
+          },
+        },
+        runtime: {
+          sendMessage: async (message) => ({
+            ok: true,
+            ruleState: await window.importBundleForTest(message.bundle, message.expectedRevision),
+          }),
+        },
+      };
+      const match = {
+        method: "POST",
+        url: "https://api.test/user",
+        type: "exact",
+        originMode: "exact",
+        queryMode: "exact",
+        bodyFields: { "/id": 1 },
+        headers: { "X-Mode": "one" },
+      };
+      const response = { statusCode: 200, headers: {}, body: "{}", bodyType: "json", bodySource: "manual" };
+      const rule = {
+        id: "editor",
+        name: "Editor",
+        enabled: false,
+        pageOrigin: "https://page.test",
+        match,
+        response,
+        source: { requestUrl: null, requestId: null },
+        createdAt: 1,
+        updatedAt: 1,
+      };
+      const largeResponse = { ...response, body: "x".repeat(1900000), bodyType: "text" };
+      const largeRule = {
+        ...rule,
+        id: "large",
+        name: "Large",
+        response: largeResponse,
+        variants: Array.from({ length: 4 }, (_, i) => ({
+          id: "v" + i,
+          name: "v" + i,
+          response: largeResponse,
+        })),
+      };
+      const rules = ["GetUser", "GetOrder"].map((name) => ({
+        ...rule,
+        id: name,
+        name,
+        match: { ...match, bodyFields: { "/operationName": name } },
+      }));
+      const request = {
+        id: "request",
+        networkRequestId: "request",
+        dedupeKey: "POST:user",
+        tabId: 7,
+        method: "POST",
+        url: match.url,
+        displayUrl: "/user",
+        statusCode: 200,
+        contentType: "application/json",
+        requestHeaders: { "X-Mode": "one" },
+        requestBody: '{"operationName":"GetOrder"}',
+        responseHeaders: {},
+        responseBody: { available: true, value: "{}", encoding: "utf8" },
+        responseSource: "network",
+        lastLiveResponse: null,
+        lastMockResponse: null,
+        resourceType: "xmlhttprequest",
+        startedAt: 1,
+        completedAt: 2,
+        lastSeenAt: 2,
+        occurrenceCount: 1,
+        error: null,
+      };
+      const editor = (draft, baseline, revision) =>
+        React.createElement(MockEditor, {
+          rule: draft,
+          baselineRule: baseline,
+          ruleRevision: revision,
+          tabId: 7,
+          pageOrigin: "https://page.test",
+          onBack: () => {},
+          onSave: async (rule, revision) => {
+            window.saveStarted = true;
+            window.saveRevision = revision;
+            await window.saveGate;
+            window.savedRule = rule;
+            return { rule, revision: revision + 1 };
+          },
+        });
+      window.restoreEditor = () => {
+        const { draft, baseline, revision } = session["mockEditorDraftV1:7"];
+        const root = createRoot(document.getElementById("root"));
+        root.render(React.createElement("section", { id: "editor" }, editor(draft, baseline, revision)));
+      };
+      const root = createRoot(document.getElementById("root"));
+      window.unmountEditor = () => root.unmount();
+      root.render(
+        React.createElement(
+          React.Fragment,
+          null,
+          React.createElement("section", { id: "editor" }, editor(rule, rule, 0)),
+          React.createElement(
+            "section",
+            { id: "requests" },
+            React.createElement(RequestList, {
+              requests: [request],
+              rules,
+              pageOrigin: "https://page.test",
+              onCreateRule: () => {
+                throw Error("Unexpected create");
+              },
+              onEditRule: (rule) => {
+                window.editedRuleId = rule.id;
+              },
+              onOpenDetails: () => {},
+              onCopyResponse: () => {},
+            }),
+          ),
+          React.createElement(
+            "section",
+            { id: "scenarios" },
+            React.createElement(ScenarioManager, {
+              rules: [largeRule],
+              scenarios: [],
+              revision: 0,
+              tabId: 7,
+              pageOrigin: "https://page.test",
+              onState: (state) => {
+                window.importedRuleCount = state.rules.length;
+              },
+            }),
+          ),
+        ),
+      );
+    </script>
+  </body>
+</html>

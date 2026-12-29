@@ -1,0 +1,11 @@
+{
+  "extensionName": {
+    "message": "API Mock Quick Map"
+  },
+  "extensionDescription": {
+    "message": "Capturez les appels API, modifiez les champs JSON, simulez les réponses, enregistrez et rejouez vos scénarios de test."
+  },
+  "actionTitle": {
+    "message": "API Mock · Ouvrir le panneau de débogage API de cet onglet"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "extensionName": {
+    "message": "API Mock Quick Map"
+  },
+  "extensionDescription": {
+    "message": "Record API calls, edit individual JSON fields, mock responses, and save and replay test scenarios."
+  },
+  "actionTitle": {
+    "message": "API Mock · Open the API debugging panel for this tab"
+  }
+}

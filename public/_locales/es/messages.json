@@ -1,0 +1,11 @@
+{
+  "extensionName": {
+    "message": "API Mock Quick Map"
+  },
+  "extensionDescription": {
+    "message": "Graba llamadas a la API, edita campos JSON, simula respuestas y guarda y reproduce escenarios de prueba."
+  },
+  "actionTitle": {
+    "message": "API Mock · Abrir el panel de depuración de API en esta pestaña"
+  }
+}

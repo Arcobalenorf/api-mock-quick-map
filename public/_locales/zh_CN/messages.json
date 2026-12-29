@@ -1,0 +1,11 @@
+{
+  "extensionName": {
+    "message": "API Mock Quick Map"
+  },
+  "extensionDescription": {
+    "message": "记录接口请求，按字段修改真实 JSON，临时模拟响应，保存并回放测试场景。"
+  },
+  "actionTitle": {
+    "message": "API Mock · 打开当前标签页的接口调试面板"
+  }
+}

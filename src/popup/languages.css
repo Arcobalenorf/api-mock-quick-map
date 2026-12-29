@@ -1,0 +1,141 @@
+/* A recording state can be a whole sentence in some locales. Keep the full
+   text on wide screens and use the switch and its accessible label on narrow ones. */
+.global-toggle .short-label {
+  display: none;
+}
+@media (max-width: 560px) {
+  :root:not(:lang(zh)) .global-toggle {
+    flex-direction: column;
+    gap: 0;
+    max-width: none;
+    font-size: 11.5px;
+  }
+  :root:not(:lang(zh)) .global-toggle .full-label {
+    display: none;
+  }
+  :root:not(:lang(zh)) .global-toggle .short-label {
+    display: block;
+    white-space: nowrap;
+  }
+  :root:not(:lang(zh)) .dashboard-tabs {
+    padding-inline: 5px;
+    gap: 0;
+  }
+  :root:not(:lang(zh)) .dashboard-tab {
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 3px;
+    min-height: 50px;
+    padding-inline: 2px;
+    font-size: clamp(11px, 3.2vw, 12px);
+  }
+  :root:not(:lang(zh)) .dashboard-tab small {
+    position: absolute;
+    left: calc(50% + 10px);
+    top: 4px;
+    padding: 0 3px;
+    font-size: 9px;
+  }
+  :root:not(:lang(zh)) .switch-target {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  :root:not(:lang(zh)) .switch-target > svg {
+    display: none;
+  }
+  :root:not(:lang(zh)) .switch-target > div {
+    flex: 1 0 100%;
+  }
+  :root:not(:lang(zh)) .switch-target button {
+    white-space: normal;
+    flex: 1;
+  }
+  :root:not(:lang(zh)) .switch-target .primary-button {
+    flex: 1.3;
+  }
+  :root:not(:lang(zh)) .appearance-themes button > span:last-child {
+    font-size: 11px;
+  }
+}
+@media (min-width: 900px) {
+  :root:not(:lang(zh)) .workbench .dashboard-tabs {
+    width: 94px;
+  }
+  :root:not(:lang(zh)) .workbench .dashboard-tab {
+    width: 90px;
+  }
+  :root:not(:lang(zh)) .workbench .dashboard-tab small {
+    right: 9px;
+  }
+}
+@container editor (max-width: 445px) {
+  :root:not(:lang(zh)) .editor-header {
+    display: grid;
+    grid-template-columns: 26px 1fr 1fr 28px 28px;
+    gap: 8px 6px;
+    padding-block: 9px;
+  }
+  :root:not(:lang(zh)) .editor-title {
+    grid-column: 2 / 4;
+  }
+  :root:not(:lang(zh)) .editor-title strong {
+    font-size: 14px;
+  }
+  :root:not(:lang(zh)) .editor-actions {
+    display: contents;
+  }
+  :root:not(:lang(zh)) .editor-actions .appearance-trigger {
+    display: inline-flex;
+  }
+  :root:not(:lang(zh)) .editor-actions .secondary-button:not(.reset-editor) {
+    grid-column: 1 / 3;
+  }
+  :root:not(:lang(zh)) .editor-actions .primary-button {
+    grid-column: 3 / -1;
+    white-space: normal;
+  }
+  :root:not(:lang(zh)) .editor-fields .field > span {
+    white-space: nowrap;
+  }
+  :root:not(:lang(zh)) .editor-fields .method-field select {
+    width: min(92px, 60%);
+  }
+  :root:not(:lang(zh)) .scope-summary {
+    flex-wrap: wrap;
+    row-gap: 2px;
+    white-space: normal;
+  }
+  :root:not(:lang(zh)) .scope-summary strong {
+    white-space: nowrap;
+    max-width: calc(100% - 20px);
+  }
+  :root:not(:lang(zh)) .temporary-bar {
+    gap: 5px;
+  }
+  :root:not(:lang(zh)) .temporary-bar > span {
+    white-space: normal;
+    text-wrap: balance;
+  }
+  :root:not(:lang(zh)) .temporary-bar .secondary-button {
+    flex: none;
+  }
+  :root:not(:lang(zh)) .response-toolbar .tool-button {
+    width: 30px;
+    min-height: 30px;
+  }
+  :root:not(:lang(zh)) .response-toolbar .tool-button span {
+    display: none;
+  }
+  :root:not(:lang(zh)) .response-toolbar .tool-button svg {
+    display: block;
+    width: 15px;
+    height: 15px;
+  }
+  :root:not(:lang(zh)) .edit-mode select {
+    width: auto;
+    max-width: 100px;
+  }
+  :root:not(:lang(zh)) .edit-mode .segmented-control button {
+    padding-inline: 6px;
+  }
+}

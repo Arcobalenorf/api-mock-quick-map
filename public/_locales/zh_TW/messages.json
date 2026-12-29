@@ -1,0 +1,11 @@
+{
+  "extensionName": {
+    "message": "API Mock Quick Map"
+  },
+  "extensionDescription": {
+    "message": "記錄 API 請求、逐欄修改實際的 JSON、暫時模擬回應，並儲存及重播測試情境。"
+  },
+  "actionTitle": {
+    "message": "API Mock · 開啟目前分頁的 API 偵錯面板"
+  }
+}
